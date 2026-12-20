@@ -1,16 +1,17 @@
-CadenceLock (Lite): Script Wars 2026
-A vanilla HTML, CSS, and JavaScript keystroke-rhythm authenticator built for Task #01 of Script Wars 2026 (GeekHaven × OpenCode). Uses performance.now() for flight-time capture, persists the enrolled profile in localStorage, blocks paste/drop, and compares attempts against a configurable tolerance slider.
+# CadenceLock (Lite): Script Wars 2026
 
-Demo & Setup
-Single-file app: open index.html directly or serve it from any static host (Vercel, Netlify, GitHub Pages, CodeSandbox).
+Keystroke rhythm authenticator built in pure vanilla HTML, CSS, and JavaScript using `performance.now()` and `localStorage`.
 
-No build step or external dependencies.
+## Features
+- **Enrollment (3 reps):** Locks the passphrase on the first repetition, checks character/length consistency across repetitions, and saves the averaged profile in `localStorage`.
+- **Verification:** Compares live typing rhythm against the enrolled profile with a configurable tolerance slider (`10%–80%`), Strict MS vs. Normalized Rhythm modes, expected vs. actual cadence bars, and a 5-attempt history log.
+- **Input hygiene:** Blocks paste/drop, ignores `event.repeat` and modifier keys, and handles `Backspace` / selection resets.
 
-Features
-3-Rep Enrollment: Locks the passphrase on attempt 1, validates matching characters/length on reps 2 and 3, and saves averaged intervals under cadencelock_profile_v1.
+## Run Locally
+Open `index.html` in any modern browser (no build step or dependencies).
 
-Unlock & Scoring: Supports Strict Millisecond Mode and Normalized Rhythm Mode with a 10%–80% tolerance slider.
+### 1. Timestamp sync with Backspace and Shift
+`handleKeyDown()` skips `event.repeat` and keys in `IGNORED_KEYS` (`Shift`, `Control`, `Alt`, `Meta`, `CapsLock`, arrows, etc.), so holding `Shift` never adds a timestamp. On `Backspace`, it pops the last entry (or clears `timestamps` if a range was selected), and only single printable characters (`e.key.length === 1`) push `performance.now()`.
 
-Input Hygiene: Ignores event.repeat and modifier keys, blocks paste/drop, handles Backspace and text selections, and announces status via aria-live.
-
-Visuals & History: Side-by-side expected vs. actual cadence bars, last 5 attempt log, and a collapsible inspector showing live timing arrays.
+### 2. Scoring on a 200ms vs. 300ms gap
+In Strict Millisecond Mode, `|300 - 200| / 200 = 0.50` (50% drift). At the default **40%** tolerance, `1 - (0.50 / 0.40)` clamps to **0%** for that interval. Raising the tolerance slider widens the allowed window (for example, at **80%**, `1 - (0.50 / 0.80) = 0.375`, rounding to **38%**); lowering it makes scoring stricter.
