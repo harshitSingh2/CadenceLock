@@ -1,0 +1,1953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CadenceLock (Lite) — Keystroke Rhythm Authenticator | SCRIPT_WARS.OS</title>
+  <style>
+    /* =====================================================================
+       SCRIPT_WARS.OS — Neo-Brutalist Design Tokens & CSS Custom Properties
+       Pure Vanilla CSS3 · Zero External Frameworks
+       ===================================================================== */
+    :root {
+      --bg-paper: #f6f4ee;
+      --bg-grid: rgba(17, 17, 17, 0.06);
+      --surface: #ffffff;
+      --surface-alt: #f0ede4;
+      --surface-dark: #141414;
+      --ink: #111111;
+      --ink-muted: #525252;
+
+      /* Accent & Semantic State Tokens */
+      --accent-amber: #fbbf24;
+      --accent-amber-soft: #fef3c7;
+      --expected-color: #0284c7;     /* Cyan / Blue for expected cadence */
+      --expected-soft: #e0f2fe;
+      --match-color: #10b981;        /* Electric Emerald for UNLOCKED / match */
+      --match-soft: #d1fae5;
+      --warn-color: #f59e0b;         /* Amber for near-threshold */
+      --warn-soft: #fef3c7;
+      --mismatch-color: #ef4444;     /* Crimson Red for DENIED / mismatch */
+      --mismatch-soft: #fee2e2;
+
+      /* Brutalist Geometry */
+      --border: 2px solid var(--ink);
+      --shadow-sm: 2px 2px 0 var(--ink);
+      --shadow-md: 4px 4px 0 var(--ink);
+      --shadow-lg: 6px 6px 0 var(--ink);
+      --radius: 6px;
+
+      /* Typography */
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+      /* Dynamic State Color (updated by JS on match/mismatch) */
+      --state-color: var(--accent-amber);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-paper);
+      background-image:
+        linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Accessible Focus Rings */
+    :focus-visible {
+      outline: 3px solid var(--expected-color);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    @media (min-width: 768px) {
+      .app-shell {
+        padding: 28px 24px 48px;
+      }
+    }
+
+    /* =====================================================================
+       OS Window Card Chrome
+       ===================================================================== */
+    .os-window {
+      background: var(--surface);
+      border: var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+
+    .os-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      background: var(--ink);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border-bottom: var(--border);
+    }
+
+    .os-titlebar.amber {
+      background: var(--accent-amber);
+      color: var(--ink);
+    }
+
+    .os-titlebar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .os-title-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .os-controls {
+      display: flex;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    .os-body {
+      padding: 18px;
+    }
+
+    @media (min-width: 768px) {
+      .os-body {
+        padding: 22px;
+      }
+    }
+
+    /* =====================================================================
+       Header & Top Bar
+       ===================================================================== */
+    .hero-header {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    @media (min-width: 768px) {
+      .hero-header {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+    }
+
+    .brand-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: var(--accent-amber);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      padding: 3px 10px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: clamp(1.5rem, 3vw, 2.2rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+
+    .hero-subtitle {
+      margin: 6px 0 0;
+      color: var(--ink-muted);
+      font-size: 0.95rem;
+      max-width: 620px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 8px 12px;
+      border: var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--ink);
+      background: var(--accent-amber);
+    }
+
+    .status-dot.ready {
+      background: var(--match-color);
+    }
+
+    /* =====================================================================
+       Buttons & Controls
+       ===================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 10px 14px;
+      border: var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 0 0 0 var(--ink);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-primary {
+      background: var(--accent-amber);
+    }
+
+    .btn-match {
+      background: var(--match-color);
+      color: #ffffff;
+    }
+
+    .btn-danger {
+      background: var(--mismatch-soft);
+      color: #991b1b;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.75rem;
+    }
+
+    /* Mode Tabs */
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      flex: 1 1 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 800;
+      padding: 12px 16px;
+      border: var(--border);
+      border-radius: var(--radius);
+      background: var(--surface-alt);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--accent-amber);
+      box-shadow: var(--shadow-md);
+      transform: translate(-1px, -1px);
+    }
+
+    /* =====================================================================
+       Layout Grid
+       ===================================================================== */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 900px) {
+      .main-grid {
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+      }
+    }
+
+    /* =====================================================================
+       Forms & Keystroke Inputs
+       ===================================================================== */
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    .keystroke-input {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 1.1rem;
+      font-weight: 600;
+      padding: 14px 16px;
+      border: var(--border);
+      border-radius: var(--radius);
+      background: #ffffff;
+      color: var(--ink);
+      box-shadow: inset 2px 2px 0 rgba(17, 17, 17, 0.08);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .keystroke-input:focus {
+      background: #fffdf5;
+    }
+
+    .keystroke-input::placeholder {
+      color: #a3a3a3;
+      font-weight: 400;
+    }
+
+    /* Inline Warning Banner (Paste Blocked / Hygiene) */
+    .hygiene-banner {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border: var(--border);
+      border-radius: var(--radius);
+      background: var(--mismatch-soft);
+      color: #991b1b;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .hygiene-banner.visible {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: shake 0.25s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+
+    /* Enrollment Rep Tracker */
+    .rep-tracker {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .rep-card {
+      border: var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      text-align: center;
+      background: var(--surface-alt);
+      font-family: var(--font-mono);
+    }
+
+    .rep-card.active {
+      background: var(--accent-amber-soft);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .rep-card.done {
+      background: var(--match-soft);
+      border-color: var(--ink);
+    }
+
+    .rep-num {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .rep-status {
+      font-size: 0.88rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    /* Telemetry Strip */
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .metric-box {
+      border: var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      background: var(--surface-alt);
+      font-family: var(--font-mono);
+    }
+
+    .metric-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    .metric-val {
+      font-size: 1rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    /* =====================================================================
+       Tolerance Slider & Algorithm Mode Toggle
+       ===================================================================== */
+    .control-box {
+      border: var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: var(--surface-alt);
+      margin-bottom: 16px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+    }
+
+    .slider-title {
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .slider-value {
+      font-size: 0.95rem;
+      font-weight: 900;
+      background: var(--surface);
+      border: var(--border);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border: var(--border);
+      border-radius: 999px;
+      background: linear-gradient(to right, var(--mismatch-soft), var(--accent-amber-soft), var(--match-soft));
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      background: var(--ink);
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 2px var(--ink);
+      cursor: grab;
+    }
+
+    .slider-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      margin-top: 6px;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .mode-pill {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 8px 10px;
+      border: var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.12s ease;
+    }
+
+    .mode-pill.active {
+      background: var(--expected-color);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* =====================================================================
+       Verification Output Banner (<output>)
+       ===================================================================== */
+    .verdict-output {
+      display: block;
+      width: 100%;
+      margin-top: 16px;
+      padding: 16px;
+      border: var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      background: var(--surface-alt);
+      font-family: var(--font-mono);
+      transition: background-color 0.2s ease;
+    }
+
+    .verdict-output.unlocked {
+      background: var(--match-soft);
+      border-color: var(--ink);
+    }
+
+    .verdict-output.denied {
+      background: var(--mismatch-soft);
+      border-color: var(--ink);
+    }
+
+    .verdict-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .verdict-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border: var(--border);
+      border-radius: 4px;
+      font-size: 0.85rem;
+      font-weight: 900;
+      background: var(--surface);
+    }
+
+    .verdict-output.unlocked .verdict-badge {
+      background: var(--match-color);
+      color: #ffffff;
+    }
+
+    .verdict-output.denied .verdict-badge {
+      background: var(--mismatch-color);
+      color: #ffffff;
+    }
+
+    .verdict-score {
+      font-size: 1.4rem;
+      font-weight: 900;
+    }
+
+    .verdict-detail {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--ink);
+    }
+
+    /* =====================================================================
+       Live Visual Cadence Bars
+       ===================================================================== */
+    .cadence-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border: 1.5px solid var(--ink);
+      border-radius: 2px;
+    }
+
+    .cadence-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 410px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .cadence-row {
+      border: var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      background: var(--surface);
+    }
+
+    .cadence-row-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .pair-tag {
+      background: var(--surface-alt);
+      border: 1.5px solid var(--ink);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .bar-track {
+      position: relative;
+      height: 12px;
+      background: #e5e5e5;
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 5px;
+    }
+
+    .bar-track:last-child {
+      margin-bottom: 0;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.22s ease, background-color 0.2s ease;
+    }
+
+    .bar-fill.expected {
+      background: var(--expected-color);
+    }
+
+    .bar-fill.actual.match {
+      background: var(--match-color);
+    }
+
+    .bar-fill.actual.warn {
+      background: var(--warn-color);
+    }
+
+    .bar-fill.actual.mismatch {
+      background: var(--mismatch-color);
+    }
+
+    .empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      border: 2px dashed #a3a3a3;
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+    }
+
+    /* =====================================================================
+       Attempt History Log
+       ===================================================================== */
+    .history-table-wrap {
+      overflow-x: auto;
+    }
+
+    table.history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .history-table th,
+    .history-table td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1.5px solid #d4d4d4;
+      white-space: nowrap;
+    }
+
+    .history-table th {
+      background: var(--surface-alt);
+      border-bottom: var(--border);
+      font-weight: 800;
+    }
+
+    .mini-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      font-weight: 800;
+      font-size: 0.7rem;
+    }
+
+    .mini-badge.ok {
+      background: var(--match-soft);
+      color: #065f46;
+    }
+
+    .mini-badge.no {
+      background: var(--mismatch-soft);
+      color: #991b1b;
+    }
+
+    /* =====================================================================
+       Collapsible Algorithm & Inspector Panel
+       ===================================================================== */
+    details.inspector-details summary {
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+    }
+
+    details.inspector-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 768px) {
+      .inspector-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .code-box {
+      background: var(--surface-dark);
+      color: #f5f5f5;
+      border: var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Hero Header -->
+    <header class="hero-header">
+      <div>
+        <div class="brand-eyebrow">
+          <span>▣</span>
+          <span>SCRIPT_WARS.OS // TASK_01 // CADENCE_LOCK.JS</span>
+        </div>
+        <h1 class="hero-title">CadenceLock (Lite)</h1>
+        <p class="hero-subtitle">
+          Biometric-style keystroke rhythm authenticator built in Pure Vanilla HTML5, CSS3 &amp; ES6+ JS using high-resolution <code>performance.now()</code> timing.
+        </p>
+      </div>
+      <div class="status-pill" aria-live="polite">
+        <span id="profileStatusDot" class="status-dot"></span>
+        <span id="profileStatusText">NO PROFILE ENROLLED</span>
+      </div>
+    </header>
+
+    <!-- Primary Workspace -->
+    <main>
+      <!-- Mode Switcher Tabs -->
+      <div class="tabs-bar" role="tablist" aria-label="Authenticator Mode">
+        <button id="tabEnroll" class="tab-btn" role="tab" aria-selected="true" aria-controls="panelEnroll" type="button">
+          01 // ENROLLMENT MODE
+        </button>
+        <button id="tabVerify" class="tab-btn" role="tab" aria-selected="false" aria-controls="panelVerify" type="button">
+          02 // UNLOCK &amp; VERIFY
+        </button>
+      </div>
+
+      <div class="main-grid">
+        <!-- LEFT COLUMN: Active Form Window -->
+        <div>
+          <!-- Enrollment Section -->
+          <section id="panelEnroll" class="os-window" role="tabpanel" aria-labelledby="tabEnroll">
+            <div class="os-titlebar amber">
+              <div class="os-titlebar-left">
+                <span>▣</span>
+                <span class="os-title-text">ENROLL_PROFILE.EXE — 3 REPETITIONS</span>
+              </div>
+              <div class="os-controls"><span>—</span><span>□</span><span>×</span></div>
+            </div>
+            <div class="os-body">
+              <div class="rep-tracker" aria-label="Enrollment Progress">
+                <div id="repCard1" class="rep-card active">
+                  <div class="rep-num">REP 1 / 3</div>
+                  <div class="rep-status">ACTIVE</div>
+                </div>
+                <div id="repCard2" class="rep-card">
+                  <div class="rep-num">REP 2 / 3</div>
+                  <div class="rep-status">WAITING</div>
+                </div>
+                <div id="repCard3" class="rep-card">
+                  <div class="rep-num">REP 3 / 3</div>
+                  <div class="rep-status">WAITING</div>
+                </div>
+              </div>
+
+              <form id="enrollForm" autocomplete="off" novalidate>
+                <label class="field-label" for="enrollInput">
+                  <span id="enrollLabelText">Type passphrase (locks on Rep 1)</span>
+                  <span id="enrollTargetBadge">MIN 4 CHARS</span>
+                </label>
+                <div class="input-wrap">
+                  <input
+                    id="enrollInput"
+                    class="keystroke-input"
+                    type="text"
+                    placeholder="script wars 2026"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                  />
+                </div>
+
+                <div id="enrollHygieneBanner" class="hygiene-banner" role="alert" aria-live="polite"></div>
+
+                <div class="telemetry-strip">
+                  <div class="metric-box">
+                    <div class="metric-label">Keys Synced</div>
+                    <div id="enrollKeyCount" class="metric-val">0</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">Intervals</div>
+                    <div id="enrollIntervalCount" class="metric-val">0</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">Avg Flight</div>
+                    <div id="enrollAvgMs" class="metric-val">— ms</div>
+                  </div>
+                </div>
+
+                <div class="action-row">
+                  <button type="submit" class="btn btn-primary">RECORD REP ↵</button>
+                  <button id="enrollClearBtn" type="button" class="btn">CLEAR INPUT</button>
+                  <button id="loadDemoBtn" type="button" class="btn">LOAD DEMO PROFILE</button>
+                  <button id="resetProfileBtn" type="button" class="btn btn-danger">RESET / RE-ENROLL</button>
+                </div>
+              </form>
+
+              <output id="enrollOutput" class="verdict-output" aria-live="polite">
+                <div class="verdict-top">
+                  <span class="verdict-badge">READY TO ENROLL</span>
+                </div>
+                <div class="verdict-detail">
+                  Type your chosen passphrase naturally (e.g., <strong>script wars 2026</strong>) and press Enter 3 times. Copy-paste and held-key repeats are blocked.
+                </div>
+              </output>
+            </div>
+          </section>
+
+          <!-- Verification Section -->
+          <section id="panelVerify" class="os-window hidden" role="tabpanel" aria-labelledby="tabVerify">
+            <div class="os-titlebar">
+              <div class="os-titlebar-left">
+                <span>▣</span>
+                <span class="os-title-text">VERIFY_CADENCE.EXE — BIOMETRIC UNLOCK</span>
+              </div>
+              <div class="os-controls"><span>—</span><span>□</span><span>×</span></div>
+            </div>
+            <div class="os-body">
+              <!-- Configurable Tolerance Slider & Mode Toggle -->
+              <div class="control-box">
+                <div class="slider-header">
+                  <label class="slider-title" for="toleranceSlider">TOLERANCE (MAX ALLOWED DRIFT)</label>
+                  <span id="toleranceValue" class="slider-value">35%</span>
+                </div>
+                <input id="toleranceSlider" type="range" min="10" max="80" step="1" value="35" />
+                <div class="slider-meta">
+                  <span>10% STRICT</span>
+                  <span id="thresholdMeta">Min Similarity to Unlock: 65%</span>
+                  <span>80% RELAXED</span>
+                </div>
+
+                <div class="mode-switch" role="group" aria-label="Scoring Mode">
+                  <button id="modeStrictBtn" class="mode-pill active" type="button" data-mode="strict">
+                    STRICT MS MODE
+                  </button>
+                  <button id="modeNormalizedBtn" class="mode-pill" type="button" data-mode="normalized">
+                    NORMALIZED RHYTHM
+                  </button>
+                </div>
+              </div>
+
+              <form id="verifyForm" autocomplete="off" novalidate>
+                <label class="field-label" for="verifyInput">
+                  <span>Enter enrolled passphrase</span>
+                  <span id="verifyHint">TARGET: —</span>
+                </label>
+                <div class="input-wrap">
+                  <input
+                    id="verifyInput"
+                    class="keystroke-input"
+                    type="text"
+                    placeholder="Type your passphrase with matching rhythm..."
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                  />
+                </div>
+
+                <div id="verifyHygieneBanner" class="hygiene-banner" role="alert" aria-live="polite"></div>
+
+                <div class="telemetry-strip">
+                  <div class="metric-box">
+                    <div class="metric-label">Keys Synced</div>
+                    <div id="verifyKeyCount" class="metric-val">0</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">Intervals</div>
+                    <div id="verifyIntervalCount" class="metric-val">0</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-label">Avg Flight</div>
+                    <div id="verifyAvgMs" class="metric-val">— ms</div>
+                  </div>
+                </div>
+
+                <div class="action-row">
+                  <button type="submit" class="btn btn-match">AUTHENTICATE ↵</button>
+                  <button id="verifyClearBtn" type="button" class="btn">CLEAR INPUT</button>
+                  <button id="verifyDemoBtn" type="button" class="btn">LOAD DEMO PROFILE</button>
+                </div>
+              </form>
+
+              <output id="verifyOutput" class="verdict-output" aria-live="polite">
+                <div class="verdict-top">
+                  <span class="verdict-badge">AWAITING ATTEMPT</span>
+                  <span class="verdict-score">—%</span>
+                </div>
+                <div class="verdict-detail">
+                  Type the enrolled passphrase and press Enter to verify your keystroke rhythm. Drag the tolerance slider to re-evaluate immediately.
+                </div>
+              </output>
+            </div>
+          </section>
+        </div>
+
+        <!-- RIGHT COLUMN: Live Visual Cadence Bar -->
+        <section class="os-window" aria-label="Live Visual Cadence Comparison">
+          <div class="os-titlebar">
+            <div class="os-titlebar-left">
+              <span>▣</span>
+              <span class="os-title-text">CADENCE_BARS.LIVE — EXPECTED VS ACTUAL</span>
+            </div>
+            <div class="os-controls"><span>—</span><span>□</span><span>×</span></div>
+          </div>
+          <div class="os-body">
+            <div class="cadence-legend">
+              <span class="legend-item">
+                <span class="legend-swatch" style="background: var(--expected-color);"></span>
+                Expected (ms)
+              </span>
+              <span class="legend-item">
+                <span class="legend-swatch" style="background: var(--match-color);"></span>
+                Match
+              </span>
+              <span class="legend-item">
+                <span class="legend-swatch" style="background: var(--warn-color);"></span>
+                Borderline
+              </span>
+              <span class="legend-item">
+                <span class="legend-swatch" style="background: var(--mismatch-color);"></span>
+                Mismatch
+              </span>
+            </div>
+
+            <div id="cadenceList" class="cadence-list">
+              <div class="empty-state">
+                Start typing in Enrollment or Verification mode to inspect live inter-key flight times (ms).
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Attempt History Log (Optional Bonus Feature) -->
+      <section class="os-window" aria-label="Attempt History Log">
+        <div class="os-titlebar">
+          <div class="os-titlebar-left">
+            <span>▣</span>
+            <span class="os-title-text">ATTEMPT_HISTORY.LOG — LAST 5 UNLOCK ATTEMPTS</span>
+          </div>
+          <div class="os-controls">
+            <button id="clearHistoryBtn" type="button" class="btn btn-sm" style="padding:2px 8px; box-shadow:none;">CLEAR</button>
+          </div>
+        </div>
+        <div class="os-body" style="padding: 0;">
+          <div class="history-table-wrap">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>TIME</th>
+                  <th>MODE</th>
+                  <th>TEXT</th>
+                  <th>SIMILARITY</th>
+                  <th>TOLERANCE</th>
+                  <th>VERDICT</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody">
+                <tr>
+                  <td colspan="6" style="text-align:center; color: var(--ink-muted); padding: 18px;">
+                    No unlock attempts logged yet.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible Algorithm & Inspector Panel -->
+      <section class="os-window" aria-label="Algorithm and Raw Interval Inspector">
+        <details class="inspector-details">
+          <summary class="os-titlebar">
+            <div class="os-titlebar-left">
+              <span>▣</span>
+              <span class="os-title-text">ALGORITHM_INSPECTOR.MD — LIVE FORMULA &amp; RAW ARRAYS (CLICK TO EXPAND)</span>
+            </div>
+            <div class="os-controls"><span>▼</span></div>
+          </summary>
+          <div class="os-body">
+            <div class="inspector-grid">
+              <div>
+                <div class="field-label"><span>Active Similarity Formula</span></div>
+                <pre id="formulaDisplay" class="code-box"></pre>
+              </div>
+              <div>
+                <div class="field-label"><span>Live Raw Interval Arrays (ms)</span></div>
+                <pre id="arraysDisplay" class="code-box"></pre>
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    'use strict';
+
+    /* =======================================================================
+       1. STORAGE KEYS & CONSTANTS
+       ======================================================================= */
+    const STORAGE_PROFILE_KEY = 'cadencelock_profile_v1';
+    const STORAGE_HISTORY_KEY = 'cadencelock_history_v1';
+    const REQUIRED_REPS = 3;
+    const MIN_PASSPHRASE_LENGTH = 4;
+
+    const IGNORED_KEYS = new Set([
+      'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab', 'Escape',
+      'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+      'Home', 'End', 'PageUp', 'PageDown', 'Insert', 'Delete',
+      'Enter', 'NumLock', 'ScrollLock', 'Pause', 'ContextMenu', 'Dead'
+    ]);
+
+    /* =======================================================================
+       2. CORE EXPOSED PURE FUNCTIONS (As requested for Judge Verification)
+       ======================================================================= */
+
+    /**
+     * Computes inter-keystroke flight times (deltas) from raw performance.now() timestamps.
+     * @param {number[]} timestamps
+     * @returns {number[]} intervals in milliseconds
+     */
+    function getIntervals(timestamps) {
+      const deltas = [];
+      for (let i = 1; i < timestamps.length; i++) {
+        deltas.push(Math.max(1, timestamps[i] - timestamps[i - 1]));
+      }
+      return deltas;
+    }
+
+    /**
+     * Normalizes an interval array relative to its mean so typing the same rhythm
+     * slightly faster or slower still yields proportional ratios.
+     * @param {number[]} intervals
+     * @returns {number[]} normalized ratios (mean === 1.0)
+     */
+    function normalizeIntervals(intervals) {
+      if (!intervals.length) return [];
+      const sum = intervals.reduce((acc, v) => acc + v, 0);
+      const mean = sum / intervals.length;
+      if (mean <= 0) return intervals.map(() => 1);
+      return intervals.map((v) => v / mean);
+    }
+
+    /**
+     * Computes deterministic biometric similarity score between expected and actual intervals.
+     * - For each interval pair i:
+     *   relativeError_i = |actual_i - expected_i| / expected_i
+     *   pairScore_i     = max(0, 1 - relativeError_i) * 100
+     * - Overall score   = average(pairScore_i)
+     * - Passes when overallScore >= (100 - tolerance)
+     *
+     * @param {number[]} expected - Saved profile intervals (ms)
+     * @param {number[]} actual - Live attempt intervals (ms)
+     * @param {number} tolerance - Tolerance % (10 to 80)
+     * @param {'strict'|'normalized'} mode - Scoring mode
+     * @returns {{ score: number, unlocked: boolean, minRequired: number, pairDetails: Array }}
+     */
+    function computeSimilarityScore(expected, actual, tolerance, mode = 'strict') {
+      const minRequired = 100 - tolerance;
+      if (!expected.length || expected.length !== actual.length) {
+        return { score: 0, unlocked: false, minRequired, pairDetails: [] };
+      }
+
+      const expVec = mode === 'normalized' ? normalizeIntervals(expected) : expected;
+      const actVec = mode === 'normalized' ? normalizeIntervals(actual) : actual;
+
+      let totalScore = 0;
+      const pairDetails = [];
+
+      for (let i = 0; i < expVec.length; i++) {
+        const expVal = expVec[i];
+        const actVal = actVec[i];
+        const relError = expVal > 0 ? Math.abs(actVal - expVal) / expVal : 1;
+        const pairScore = Math.max(0, 1 - relError) * 100;
+
+        let status = 'mismatch';
+        if (relError <= tolerance / 100) {
+          status = 'match';
+        } else if (relError <= (tolerance / 100) * 1.4) {
+          status = 'warn';
+        }
+
+        totalScore += pairScore;
+        pairDetails.push({
+          expectedMs: expected[i],
+          actualMs: actual[i],
+          relError,
+          pairScore,
+          status
+        });
+      }
+
+      const score = Number((totalScore / expVec.length).toFixed(1));
+      const unlocked = score >= minRequired;
+      return { score, unlocked, minRequired, pairDetails };
+    }
+
+    /**
+     * Strict keydown handler keeping high-resolution timestamps synced with typed characters.
+     * - Ignores event.repeat (held keys)
+     * - Ignores non-character modifier keys (Shift, Ctrl, Alt, Meta, Arrows, etc.)
+     * - Pops timestamp cleanly on Backspace
+     * - Records performance.now() for printable single characters
+     *
+     * @param {KeyboardEvent} e
+     * @param {{ timestamps: number[] }} state
+     * @returns {string} action taken ('repeat'|'ignored'|'backspace'|'recorded'|'shortcut')
+     */
+    function handleKeyDown(e, state) {
+      if (e.repeat) {
+        return 'repeat';
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        return 'shortcut';
+      }
+      if (e.key === 'Backspace') {
+        if (state.timestamps.length > 0) {
+          state.timestamps.pop();
+        }
+        return 'backspace';
+      }
+      if (IGNORED_KEYS.has(e.key) || e.key.length !== 1) {
+        return 'ignored';
+      }
+      state.timestamps.push(performance.now());
+      return 'recorded';
+    }
+
+    /* =======================================================================
+       3. APPLICATION STATE
+       ======================================================================= */
+    const state = {
+      activeTab: 'enroll',
+      scoringMode: 'strict',
+      tolerance: 35,
+
+      profile: null, // { passphrase, avgIntervals, sampleCount, enrolledAt }
+      history: [],   // Last 5 unlock attempts
+
+      // Enrollment state
+      enrollTarget: '',
+      enrollSamples: [], // Array of interval arrays
+      enrollTyping: { timestamps: [] },
+
+      // Verification state
+      verifyTyping: { timestamps: [] },
+      lastAttempt: null // { text, intervals, textMatched }
+    };
+
+    /* =======================================================================
+       4. DOM REFERENCES
+       ======================================================================= */
+    const el = {
+      profileStatusDot: document.getElementById('profileStatusDot'),
+      profileStatusText: document.getElementById('profileStatusText'),
+
+      tabEnroll: document.getElementById('tabEnroll'),
+      tabVerify: document.getElementById('tabVerify'),
+      panelEnroll: document.getElementById('panelEnroll'),
+      panelVerify: document.getElementById('panelVerify'),
+
+      repCards: [
+        document.getElementById('repCard1'),
+        document.getElementById('repCard2'),
+        document.getElementById('repCard3')
+      ],
+      enrollForm: document.getElementById('enrollForm'),
+      enrollInput: document.getElementById('enrollInput'),
+      enrollLabelText: document.getElementById('enrollLabelText'),
+      enrollTargetBadge: document.getElementById('enrollTargetBadge'),
+      enrollHygieneBanner: document.getElementById('enrollHygieneBanner'),
+      enrollKeyCount: document.getElementById('enrollKeyCount'),
+      enrollIntervalCount: document.getElementById('enrollIntervalCount'),
+      enrollAvgMs: document.getElementById('enrollAvgMs'),
+      enrollOutput: document.getElementById('enrollOutput'),
+      enrollClearBtn: document.getElementById('enrollClearBtn'),
+      loadDemoBtn: document.getElementById('loadDemoBtn'),
+      resetProfileBtn: document.getElementById('resetProfileBtn'),
+
+      toleranceSlider: document.getElementById('toleranceSlider'),
+      toleranceValue: document.getElementById('toleranceValue'),
+      thresholdMeta: document.getElementById('thresholdMeta'),
+      modeStrictBtn: document.getElementById('modeStrictBtn'),
+      modeNormalizedBtn: document.getElementById('modeNormalizedBtn'),
+
+      verifyForm: document.getElementById('verifyForm'),
+      verifyInput: document.getElementById('verifyInput'),
+      verifyHint: document.getElementById('verifyHint'),
+      verifyHygieneBanner: document.getElementById('verifyHygieneBanner'),
+      verifyKeyCount: document.getElementById('verifyKeyCount'),
+      verifyIntervalCount: document.getElementById('verifyIntervalCount'),
+      verifyAvgMs: document.getElementById('verifyAvgMs'),
+      verifyOutput: document.getElementById('verifyOutput'),
+      verifyClearBtn: document.getElementById('verifyClearBtn'),
+      verifyDemoBtn: document.getElementById('verifyDemoBtn'),
+
+      cadenceList: document.getElementById('cadenceList'),
+      historyBody: document.getElementById('historyBody'),
+      clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+
+      formulaDisplay: document.getElementById('formulaDisplay'),
+      arraysDisplay: document.getElementById('arraysDisplay')
+    };
+
+    /* =======================================================================
+       5. PERSISTENCE HELPERS (localStorage)
+       ======================================================================= */
+    function loadFromStorage() {
+      try {
+        const rawProfile = localStorage.getItem(STORAGE_PROFILE_KEY);
+        if (rawProfile) {
+          state.profile = JSON.parse(rawProfile);
+        }
+        const rawHistory = localStorage.getItem(STORAGE_HISTORY_KEY);
+        if (rawHistory) {
+          state.history = JSON.parse(rawHistory);
+        }
+      } catch (err) {
+        // Fallback gracefully if storage is unavailable
+      }
+    }
+
+    function saveProfile(profile) {
+      state.profile = profile;
+      try {
+        localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(profile));
+      } catch (err) {}
+    }
+
+    function saveHistory(history) {
+      state.history = history.slice(0, 5);
+      try {
+        localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(state.history));
+      } catch (err) {}
+    }
+
+    /* =======================================================================
+       6. UI RENDERING HELPERS
+       ======================================================================= */
+    function showHygieneWarning(bannerEl, message) {
+      bannerEl.textContent = '⚠ ' + message;
+      bannerEl.classList.remove('visible');
+      void bannerEl.offsetWidth; // Restart shake animation
+      bannerEl.classList.add('visible');
+      clearTimeout(bannerEl._timer);
+      bannerEl._timer = setTimeout(() => {
+        bannerEl.classList.remove('visible');
+      }, 3200);
+    }
+
+    function syncProfileHeader() {
+      if (state.profile) {
+        el.profileStatusDot.classList.add('ready');
+        el.profileStatusText.textContent = `ENROLLED: "${state.profile.passphrase}"`;
+        el.verifyHint.textContent = `TARGET: "${state.profile.passphrase}"`;
+      } else {
+        el.profileStatusDot.classList.remove('ready');
+        el.profileStatusText.textContent = 'NO PROFILE ENROLLED';
+        el.verifyHint.textContent = 'TARGET: NOT ENROLLED';
+      }
+    }
+
+    function updateRepTracker() {
+      const doneCount = state.enrollSamples.length;
+      el.repCards.forEach((card, idx) => {
+        card.classList.remove('active', 'done');
+        const statusEl = card.querySelector('.rep-status');
+        if (idx < doneCount) {
+          card.classList.add('done');
+          statusEl.textContent = 'SAVED ✓';
+        } else if (idx === doneCount) {
+          card.classList.add('active');
+          statusEl.textContent = 'ACTIVE';
+        } else {
+          statusEl.textContent = 'WAITING';
+        }
+      });
+
+      if (state.enrollTarget) {
+        el.enrollLabelText.textContent = `Repeat exact passphrase (${doneCount + 1}/${REQUIRED_REPS})`;
+        el.enrollTargetBadge.textContent = `LOCKED: "${state.enrollTarget}"`;
+      } else {
+        el.enrollLabelText.textContent = 'Type passphrase (locks on Rep 1)';
+        el.enrollTargetBadge.textContent = `MIN ${MIN_PASSPHRASE_LENGTH} CHARS`;
+      }
+    }
+
+    function updateTelemetry(inputEl, typingState, countEl, intervalEl, avgEl) {
+      const len = inputEl.value.length;
+      const intervals = getIntervals(typingState.timestamps.slice(0, len));
+      countEl.textContent = String(typingState.timestamps.length);
+      intervalEl.textContent = String(intervals.length);
+      if (intervals.length > 0) {
+        const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+        avgEl.textContent = `${Math.round(avg)} ms`;
+      } else {
+        avgEl.textContent = '— ms';
+      }
+    }
+
+    /**
+     * Renders side-by-side Expected vs Actual cadence bars.
+     */
+    function renderCadenceBars(text, expectedIntervals, actualIntervals, pairDetails = []) {
+      const maxLen = Math.max(expectedIntervals.length, actualIntervals.length);
+      if (maxLen === 0) {
+        el.cadenceList.innerHTML = `
+          <div class="empty-state">
+            Start typing in Enrollment or Verification mode to inspect live inter-key flight times (ms).
+          </div>
+        `;
+        return;
+      }
+
+      const maxMs = Math.max(
+        100,
+        ...expectedIntervals,
+        ...actualIntervals
+      );
+
+      let html = '';
+      for (let i = 0; i < maxLen; i++) {
+        const c1 = text[i] === ' ' ? '␣' : (text[i] || '?');
+        const c2 = text[i + 1] === ' ' ? '␣' : (text[i + 1] || '?');
+        const expMs = expectedIntervals[i];
+        const actMs = actualIntervals[i];
+        const detail = pairDetails[i];
+
+        const expWidth = expMs !== undefined ? Math.min(100, (expMs / maxMs) * 100) : 0;
+        const actWidth = actMs !== undefined ? Math.min(100, (actMs / maxMs) * 100) : 0;
+        const statusClass = detail ? detail.status : 'match';
+
+        const expLabel = expMs !== undefined ? `${Math.round(expMs)}ms` : '—';
+        const actLabel = actMs !== undefined ? `${Math.round(actMs)}ms` : '—';
+        const deltaLabel = (expMs !== undefined && actMs !== undefined)
+          ? `Δ ${actMs >= expMs ? '+' : ''}${Math.round(actMs - expMs)}ms`
+          : 'LIVE';
+
+        html += `
+          <div class="cadence-row">
+            <div class="cadence-row-head">
+              <span class="pair-tag">${escapeHtml(c1)} → ${escapeHtml(c2)}</span>
+              <span>EXP: ${expLabel} | ACT: ${actLabel} (${deltaLabel})</span>
+            </div>
+            ${expMs !== undefined ? `
+              <div class="bar-track" title="Expected: ${expLabel}">
+                <div class="bar-fill expected" style="width:${expWidth.toFixed(1)}%"></div>
+              </div>` : ''}
+            ${actMs !== undefined ? `
+              <div class="bar-track" title="Actual: ${actLabel}">
+                <div class="bar-fill actual ${statusClass}" style="width:${actWidth.toFixed(1)}%"></div>
+              </div>` : ''}
+          </div>
+        `;
+      }
+
+      el.cadenceList.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderHistory() {
+      if (!state.history.length) {
+        el.historyBody.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align:center; color: var(--ink-muted); padding: 18px;">
+              No unlock attempts logged yet.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      el.historyBody.innerHTML = state.history.map((item) => `
+        <tr>
+          <td>${escapeHtml(item.time)}</td>
+          <td>${escapeHtml(item.mode.toUpperCase())}</td>
+          <td>${item.textMatched ? '✓ MATCH' : '✗ WRONG'}</td>
+          <td><strong>${item.score.toFixed(1)}%</strong></td>
+          <td>${item.tolerance}%</td>
+          <td>
+            <span class="mini-badge ${item.unlocked ? 'ok' : 'no'}">
+              ${item.unlocked ? 'UNLOCKED' : 'DENIED'}
+            </span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function updateInspector() {
+      const modeDesc = state.scoringMode === 'normalized'
+        ? 'Normalized Rhythm Mode:\n  vec_i = interval_i / mean(intervals)\n  relError_i = |act_vec_i - exp_vec_i| / exp_vec_i'
+        : 'Strict Millisecond Mode:\n  relError_i = |actual_i - expected_i| / expected_i';
+
+      el.formulaDisplay.textContent =
+`${modeDesc}
+  pairScore_i = max(0, 1 - relError_i) * 100
+  totalScore  = average(pairScore_i)
+  unlocked    = totalScore >= (100 - tolerance)  [min: ${100 - state.tolerance}%]`;
+
+      const exp = state.profile ? state.profile.avgIntervals.map((n) => Math.round(n)) : [];
+      const act = state.lastAttempt
+        ? state.lastAttempt.intervals.map((n) => Math.round(n))
+        : getIntervals(state.activeTab === 'enroll' ? state.enrollTyping.timestamps : state.verifyTyping.timestamps).map((n) => Math.round(n));
+
+      el.arraysDisplay.textContent = JSON.stringify({
+        mode: state.scoringMode,
+        tolerance: `${state.tolerance}%`,
+        expected_ms: exp,
+        actual_ms: act
+      }, null, 2);
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const isEnroll = tab === 'enroll';
+      el.tabEnroll.setAttribute('aria-selected', String(isEnroll));
+      el.tabVerify.setAttribute('aria-selected', String(!isEnroll));
+      el.panelEnroll.classList.toggle('hidden', !isEnroll);
+      el.panelVerify.classList.toggle('hidden', isEnroll);
+      if (isEnroll) {
+        el.enrollInput.focus();
+      } else {
+        el.verifyInput.focus();
+      }
+      updateInspector();
+    }
+
+    /* =======================================================================
+       7. INPUT HYGIENE BINDING (Shared by Enrollment & Verification)
+       ======================================================================= */
+    function attachHygieneListeners(inputEl, typingState, bannerEl, onUpdate) {
+      // Block clipboard paste
+      inputEl.addEventListener('paste', (e) => {
+        e.preventDefault();
+        showHygieneWarning(bannerEl, 'Paste blocked — keystroke rhythm must be typed live.');
+      });
+
+      // Block drag-and-drop text
+      inputEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        showHygieneWarning(bannerEl, 'Drop blocked — keystroke rhythm must be typed live.');
+      });
+
+      // High-resolution keydown tracking
+      inputEl.addEventListener('keydown', (e) => {
+        const result = handleKeyDown(e, typingState);
+        if (result === 'repeat') {
+          showHygieneWarning(bannerEl, 'Held-key repeat ignored (event.repeat = true).');
+        }
+      });
+
+      // Safety sync check (handles Ctrl+Backspace, Ctrl+A+Backspace, mobile IME)
+      inputEl.addEventListener('input', () => {
+        const len = inputEl.value.length;
+        if (len === 0) {
+          typingState.timestamps = [];
+        } else if (typingState.timestamps.length > len) {
+          typingState.timestamps = typingState.timestamps.slice(0, len);
+        } else {
+          // Ensure length never drifts behind actual text length
+          const now = performance.now();
+          while (typingState.timestamps.length < len) {
+            typingState.timestamps.push(now);
+          }
+        }
+        onUpdate();
+      });
+    }
+
+    /* =======================================================================
+       8. ENROLLMENT & VERIFICATION LOGIC
+       ======================================================================= */
+    function setEnrollOutput(badge, detail, tone = '') {
+      el.enrollOutput.className = `verdict-output ${tone}`;
+      el.enrollOutput.innerHTML = `
+        <div class="verdict-top">
+          <span class="verdict-badge">${escapeHtml(badge)}</span>
+        </div>
+        <div class="verdict-detail">${detail}</div>
+      `;
+    }
+
+    function computeAverageIntervals(samples) {
+      const len = samples[0].length;
+      const avg = [];
+      for (let i = 0; i < len; i++) {
+        let sum = 0;
+        for (let s = 0; s < samples.length; s++) {
+          sum += samples[s][i];
+        }
+        avg.push(sum / samples.length);
+      }
+      return avg;
+    }
+
+    function handleEnrollSubmit(e) {
+      e.preventDefault();
+      const text = el.enrollInput.value;
+
+      if (text.length < MIN_PASSPHRASE_LENGTH) {
+        setEnrollOutput('TOO SHORT', `Passphrase must be at least <strong>${MIN_PASSPHRASE_LENGTH}</strong> characters.`, 'denied');
+        return;
+      }
+
+      if (!state.enrollTarget) {
+        state.enrollTarget = text;
+      } else if (text !== state.enrollTarget) {
+        setEnrollOutput(
+          'TEXT MISMATCH',
+          `Rep ${state.enrollSamples.length + 1} must match <strong>"${escapeHtml(state.enrollTarget)}"</strong> exactly (case-sensitive).`,
+          'denied'
+        );
+        el.enrollInput.value = '';
+        state.enrollTyping.timestamps = [];
+        updateTelemetry(el.enrollInput, state.enrollTyping, el.enrollKeyCount, el.enrollIntervalCount, el.enrollAvgMs);
+        return;
+      }
+
+      const intervals = getIntervals(state.enrollTyping.timestamps);
+      if (intervals.length !== text.length - 1) {
+        setEnrollOutput('TIMING ERROR', 'Keystroke timestamps drifted out of sync. Please retype this rep.', 'denied');
+        el.enrollInput.value = '';
+        state.enrollTyping.timestamps = [];
+        return;
+      }
+
+      state.enrollSamples.push(intervals);
+      renderCadenceBars(text, intervals, intervals, intervals.map(() => ({ status: 'match' })));
+
+      el.enrollInput.value = '';
+      state.enrollTyping.timestamps = [];
+      updateTelemetry(el.enrollInput, state.enrollTyping, el.enrollKeyCount, el.enrollIntervalCount, el.enrollAvgMs);
+      updateRepTracker();
+
+      if (state.enrollSamples.length >= REQUIRED_REPS) {
+        const avgIntervals = computeAverageIntervals(state.enrollSamples);
+        saveProfile({
+          passphrase: state.enrollTarget,
+          avgIntervals,
+          sampleCount: REQUIRED_REPS,
+          enrolledAt: new Date().toISOString()
+        });
+        syncProfileHeader();
+        setEnrollOutput(
+          'PROFILE SAVED ✓',
+          `Enrolled <strong>"${escapeHtml(state.enrollTarget)}"</strong> across 3 reps and saved to <code>localStorage</code>. Switching to Unlock Mode!`,
+          'unlocked'
+        );
+        state.enrollSamples = [];
+        state.enrollTarget = '';
+        updateRepTracker();
+        setTimeout(() => switchTab('verify'), 650);
+      } else {
+        setEnrollOutput(
+          `REP ${state.enrollSamples.length} / ${REQUIRED_REPS} RECORDED`,
+          `Great! Type <strong>"${escapeHtml(state.enrollTarget)}"</strong> again (${REQUIRED_REPS - state.enrollSamples.length} remaining).`,
+          ''
+        );
+      }
+
+      updateInspector();
+    }
+
+    function evaluateVerificationAttempt(logToHistory = false) {
+      if (!state.profile) {
+        el.verifyOutput.className = 'verdict-output denied';
+        el.verifyOutput.innerHTML = `
+          <div class="verdict-top">
+            <span class="verdict-badge">NO PROFILE</span>
+            <span class="verdict-score">—%</span>
+          </div>
+          <div class="verdict-detail">Enroll a passphrase first or click <strong>LOAD DEMO PROFILE</strong> to test immediately.</div>
+        `;
+        return;
+      }
+
+      if (!state.lastAttempt) return;
+
+      const { text, intervals, textMatched } = state.lastAttempt;
+      if (!textMatched) {
+        el.verifyOutput.className = 'verdict-output denied';
+        el.verifyOutput.innerHTML = `
+          <div class="verdict-top">
+            <span class="verdict-badge">ACCESS DENIED</span>
+            <span class="verdict-score">0.0%</span>
+          </div>
+          <div class="verdict-detail">Passphrase mismatch — expected <strong>"${escapeHtml(state.profile.passphrase)}"</strong>.</div>
+        `;
+        renderCadenceBars(text, state.profile.avgIntervals, intervals, intervals.map(() => ({ status: 'mismatch' })));
+        if (logToHistory) {
+          pushHistory(false, 0, false);
+        }
+        updateInspector();
+        return;
+      }
+
+      const result = computeSimilarityScore(
+        state.profile.avgIntervals,
+        intervals,
+        state.tolerance,
+        state.scoringMode
+      );
+
+      el.verifyOutput.className = `verdict-output ${result.unlocked ? 'unlocked' : 'denied'}`;
+      el.verifyOutput.innerHTML = `
+        <div class="verdict-top">
+          <span class="verdict-badge">${result.unlocked ? 'ACCESS GRANTED' : 'ACCESS DENIED'}</span>
+          <span class="verdict-score">${result.score.toFixed(1)}%</span>
+        </div>
+        <div class="verdict-detail">
+          ${result.score.toFixed(1)}% Match vs required <strong>${result.minRequired}%</strong> minimum
+          (${state.scoringMode === 'normalized' ? 'Normalized Rhythm' : 'Strict Millisecond'} Mode, Tolerance: ${state.tolerance}%).
+        </div>
+      `;
+
+      renderCadenceBars(text, state.profile.avgIntervals, intervals, result.pairDetails);
+
+      if (logToHistory) {
+        pushHistory(true, result.score, result.unlocked);
+      }
+
+      updateInspector();
+    }
+
+    function pushHistory(textMatched, score, unlocked) {
+      const now = new Date();
+      const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const next = [
+        {
+          time,
+          mode: state.scoringMode,
+          textMatched,
+          score,
+          tolerance: state.tolerance,
+          unlocked
+        },
+        ...state.history
+      ].slice(0, 5);
+      saveHistory(next);
+      renderHistory();
+    }
+
+    function handleVerifySubmit(e) {
+      e.preventDefault();
+      if (!state.profile) {
+        evaluateVerificationAttempt(false);
+        return;
+      }
+      const text = el.verifyInput.value;
+      if (!text.length) return;
+
+      const intervals = getIntervals(state.verifyTyping.timestamps);
+      state.lastAttempt = {
+        text,
+        intervals,
+        textMatched: text === state.profile.passphrase
+      };
+
+      evaluateVerificationAttempt(true);
+      el.verifyInput.value = '';
+      state.verifyTyping.timestamps = [];
+      updateTelemetry(el.verifyInput, state.verifyTyping, el.verifyKeyCount, el.verifyIntervalCount, el.verifyAvgMs);
+    }
+
+    function loadDemoProfile() {
+      const demoPass = 'script wars 2026';
+      const demoIntervals = [125, 110, 145, 95, 130, 190, 115, 105, 120, 110, 185, 140, 135, 145, 130];
+      saveProfile({
+        passphrase: demoPass,
+        avgIntervals: demoIntervals,
+        sampleCount: 3,
+        enrolledAt: new Date().toISOString()
+      });
+      syncProfileHeader();
+      renderCadenceBars(demoPass, demoIntervals, [], []);
+      setEnrollOutput(
+        'DEMO LOADED',
+        `Loaded demo profile <strong>"${demoPass}"</strong>. Try typing it in Unlock &amp; Verify mode!`,
+        'unlocked'
+      );
+      switchTab('verify');
+    }
+
+    /* =======================================================================
+       9. EVENT WIRING & INITIALIZATION
+       ======================================================================= */
+    function init() {
+      loadFromStorage();
+      syncProfileHeader();
+      updateRepTracker();
+      renderHistory();
+      updateInspector();
+
+      // Tabs
+      el.tabEnroll.addEventListener('click', () => switchTab('enroll'));
+      el.tabVerify.addEventListener('click', () => switchTab('verify'));
+
+      // Forms
+      el.enrollForm.addEventListener('submit', handleEnrollSubmit);
+      el.verifyForm.addEventListener('submit', handleVerifySubmit);
+
+      // Hygiene + live telemetry + live cadence bars
+      attachHygieneListeners(el.enrollInput, state.enrollTyping, el.enrollHygieneBanner, () => {
+        updateTelemetry(el.enrollInput, state.enrollTyping, el.enrollKeyCount, el.enrollIntervalCount, el.enrollAvgMs);
+        const intervals = getIntervals(state.enrollTyping.timestamps);
+        const exp = state.enrollSamples.length ? state.enrollSamples[0] : [];
+        renderCadenceBars(el.enrollInput.value, exp, intervals, []);
+        updateInspector();
+      });
+
+      attachHygieneListeners(el.verifyInput, state.verifyTyping, el.verifyHygieneBanner, () => {
+        updateTelemetry(el.verifyInput, state.verifyTyping, el.verifyKeyCount, el.verifyIntervalCount, el.verifyAvgMs);
+        const intervals = getIntervals(state.verifyTyping.timestamps);
+        const exp = state.profile ? state.profile.avgIntervals : [];
+        const liveDetails = exp.length
+          ? intervals.map((act, i) => {
+              const eMs = exp[i];
+              if (eMs === undefined) return { status: 'warn' };
+              const rel = Math.abs(act - eMs) / eMs;
+              return { status: rel <= state.tolerance / 100 ? 'match' : rel <= (state.tolerance / 100) * 1.4 ? 'warn' : 'mismatch' };
+            })
+          : [];
+        renderCadenceBars(el.verifyInput.value, exp, intervals, liveDetails);
+        updateInspector();
+      });
+
+      // Buttons
+      el.enrollClearBtn.addEventListener('click', () => {
+        el.enrollInput.value = '';
+        state.enrollTyping.timestamps = [];
+        updateTelemetry(el.enrollInput, state.enrollTyping, el.enrollKeyCount, el.enrollIntervalCount, el.enrollAvgMs);
+        el.enrollInput.focus();
+      });
+
+      el.verifyClearBtn.addEventListener('click', () => {
+        el.verifyInput.value = '';
+        state.verifyTyping.timestamps = [];
+        updateTelemetry(el.verifyInput, state.verifyTyping, el.verifyKeyCount, el.verifyIntervalCount, el.verifyAvgMs);
+        el.verifyInput.focus();
+      });
+
+      el.loadDemoBtn.addEventListener('click', loadDemoProfile);
+      el.verifyDemoBtn.addEventListener('click', loadDemoProfile);
+
+      el.resetProfileBtn.addEventListener('click', () => {
+        state.profile = null;
+        state.enrollTarget = '';
+        state.enrollSamples = [];
+        state.enrollTyping.timestamps = [];
+        state.lastAttempt = null;
+        el.enrollInput.value = '';
+        try { localStorage.removeItem(STORAGE_PROFILE_KEY); } catch (err) {}
+        syncProfileHeader();
+        updateRepTracker();
+        updateTelemetry(el.enrollInput, state.enrollTyping, el.enrollKeyCount, el.enrollIntervalCount, el.enrollAvgMs);
+        renderCadenceBars('', [], [], []);
+        setEnrollOutput('PROFILE RESET', 'Ready to enroll a new passphrase across 3 repetitions.', '');
+        updateInspector();
+      });
+
+      el.clearHistoryBtn.addEventListener('click', () => {
+        saveHistory([]);
+        renderHistory();
+      });
+
+      // Tolerance Slider — real-time score recalculation
+      el.toleranceSlider.addEventListener('input', (e) => {
+        state.tolerance = Number(e.target.value);
+        el.toleranceValue.textContent = `${state.tolerance}%`;
+        el.thresholdMeta.textContent = `Min Similarity to Unlock: ${100 - state.tolerance}%`;
+        if (state.lastAttempt) {
+          evaluateVerificationAttempt(false);
+        } else {
+          updateInspector();
+        }
+      });
+
+      // Scoring Mode Toggle (Strict vs Normalized)
+      [el.modeStrictBtn, el.modeNormalizedBtn].forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.scoringMode = btn.dataset.mode;
+          el.modeStrictBtn.classList.toggle('active', state.scoringMode === 'strict');
+          el.modeNormalizedBtn.classList.toggle('active', state.scoringMode === 'normalized');
+          if (state.lastAttempt) {
+            evaluateVerificationAttempt(false);
+          } else {
+            updateInspector();
+          }
+        });
+      });
+
+      // If already enrolled on load, default to Verification tab
+      if (state.profile) {
+        switchTab('verify');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
