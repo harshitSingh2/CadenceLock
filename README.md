@@ -1,3 +1,6 @@
+<img width="1891" height="961" alt="Screenshot 2026-12-20 125417" src="https://github.com/user-attachments/assets/a5446381-a68a-44b7-8998-46937b067fa4" />
+
+
 # CadenceLock (Lite): Script Wars 2026
 
 Keystroke rhythm authenticator built in pure vanilla HTML, CSS, and JavaScript using `performance.now()` and `localStorage`.
